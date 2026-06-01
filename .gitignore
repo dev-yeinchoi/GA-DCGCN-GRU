@@ -1,0 +1,19 @@
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+env/
+venv/
+.venv/
+*.sqlite
+*.db
+.ipynb_checkpoints/
+.DS_Store
+
+# 데이터 및 결과 파일
+/data/raw/*
+/processed/*
+/outputs/*
+/logs/*
+/checkpoints/*

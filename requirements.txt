@@ -1,0 +1,13 @@
+torch>=2.0
+torchvision>=0.15
+torch-geometric>=2.4
+datasets>=2.0
+pandas>=2.0
+numpy>=1.24
+scipy>=1.10
+scikit-learn>=1.3
+tqdm>=4.65
+matplotlib>=3.8
+seaborn>=0.13
+PyYAML>=6.0
+python-dotenv>=1.0
