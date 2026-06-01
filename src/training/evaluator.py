@@ -23,7 +23,10 @@ def evaluate_model(
     train_item_set: set[int] | None = None,
     fallback_model: object | None = None,
     device: torch.device | str = config.DEVICE,
-) -> dict[str, float | int]:
+    collect_gate_weights: bool = False,
+    collect_attention_weights: bool = False,
+    return_aux: bool = False,
+) -> dict[str, float | int] | tuple[dict[str, float | int], dict[str, list[np.ndarray]]]:
     """모델을 평가합니다.
 
     - `torch.nn.Module` 계열 모델은 device로 이동시켜 batch 단위로 텐서 입력을 사용합니다.
@@ -36,6 +39,10 @@ def evaluate_model(
     all_targets = []
     fallback_count = 0
     total_count = 0
+    aux: dict[str, list[np.ndarray]] = {
+        "gate_weights": [],
+        "attention_weights": [],
+    }
 
     if is_torch_model:
         model = model.to(device)
@@ -53,9 +60,25 @@ def evaluate_model(
                     item_sequence = item_sequence.to(device)
 
                 try:
-                    preds_tensor = model.predict(user_idx_tensor, item_idx_tensor, item_sequence=item_sequence)
+                    preds_result = model.predict(
+                        user_idx_tensor,
+                        item_idx_tensor,
+                        item_sequence=item_sequence,
+                        return_gate_weights=collect_gate_weights,
+                        return_attention_weights=collect_attention_weights,
+                    )
                 except TypeError:
-                    preds_tensor = model.predict(user_idx_tensor, item_idx_tensor)
+                    preds_result = model.predict(user_idx_tensor, item_idx_tensor)
+
+                if isinstance(preds_result, tuple):
+                    preds_tensor, extra = preds_result
+                    if collect_gate_weights and extra is not None and "gate_weights" in extra and extra["gate_weights"] is not None:
+                        aux["gate_weights"].append(extra["gate_weights"].detach().cpu().numpy())
+                    if collect_attention_weights and extra is not None and "attention_weights" in extra and extra["attention_weights"] is not None:
+                        aux["attention_weights"].append(extra["attention_weights"].detach().cpu().numpy())
+                else:
+                    preds_tensor = preds_result
+
                 preds = preds_tensor.detach().cpu().numpy()
 
                 if train_user_set is not None and train_item_set is not None and fallback_model is not None:
@@ -107,6 +130,8 @@ def evaluate_model(
     if total_count > 0:
         logger.info("Cold-start fallback: %d / %d (%.2f%%)", fallback_count, total_count, result["fallback_ratio"] * 100)
 
+    if return_aux:
+        return result, aux
     return result
 
 
@@ -118,15 +143,21 @@ def evaluate_with_warm_start(
     fallback_model: object | None = None,
     batch_size: int = config.BATCH_SIZE,
     device: torch.device | str = config.DEVICE,
-) -> tuple[dict[str, float | int], dict[str, float | int]]:
+    collect_gate_weights: bool = False,
+    collect_attention_weights: bool = False,
+    return_aux: bool = False,
+) -> tuple[dict[str, float | int], dict[str, float | int]] | tuple[dict[str, float | int], dict[str, float | int], dict[str, list[np.ndarray]]]:
     """full test와 warm-start subset을 모두 평가합니다."""
-    full_result = evaluate_model(
+    full_eval = evaluate_model(
         model,
         get_data_loader(df, batch_size, shuffle=False),
         train_user_set=train_user_set,
         train_item_set=train_item_set,
         fallback_model=fallback_model,
         device=device,
+        collect_gate_weights=collect_gate_weights,
+        collect_attention_weights=collect_attention_weights,
+        return_aux=return_aux,
     )
 
     warm_df = df[df["user_idx"].isin(train_user_set) & df["item_idx"].isin(train_item_set)]
@@ -143,15 +174,30 @@ def evaluate_with_warm_start(
             "fallback_count": 0,
             "fallback_ratio": 0.0,
         }
+        warm_aux: dict[str, list[np.ndarray]] = {"gate_weights": [], "attention_weights": []}
     else:
-        warm_result = evaluate_model(
+        warm_eval = evaluate_model(
             model,
             get_data_loader(warm_df, batch_size, shuffle=False),
             train_user_set=train_user_set,
             train_item_set=train_item_set,
             fallback_model=fallback_model,
             device=device,
+            collect_gate_weights=collect_gate_weights,
+            collect_attention_weights=collect_attention_weights,
+            return_aux=return_aux,
         )
+        if return_aux:
+            warm_result, warm_aux = warm_eval
+        else:
+            warm_result = warm_eval
+            warm_aux = {"gate_weights": [], "attention_weights": []}
+
+    if return_aux:
+        full_result, full_aux = full_eval
+    else:
+        full_result = full_eval
+        full_aux = {"gate_weights": [], "attention_weights": []}
 
     full_result["warm_start_size"] = warm_start_size
     full_result["warm_start_ratio"] = warm_start_ratio
@@ -164,10 +210,34 @@ def evaluate_with_warm_start(
         len(df),
         warm_start_ratio * 100,
     )
+
+    if return_aux:
+        return full_result, warm_result, {"full": full_aux, "warm": warm_aux}
+    return full_result, warm_result
+
+    logger.info(
+        "Warm-start subset: %d / %d (%.2f%%)",
+        warm_start_size,
+        len(df),
+        warm_start_ratio * 100,
+    )
     return full_result, warm_result
 
 
 def save_baseline_result(record: dict[str, object], output_path: Path | str = config.BASELINE_RESULTS_PATH) -> None:
+    output_path = Path(output_path)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    df = pd.DataFrame([record])
+
+    if output_path.exists():
+        existing = pd.read_csv(output_path)
+        df = pd.concat([existing, df], ignore_index=True)
+
+    df.to_csv(output_path, index=False)
+    logger.info("평가 결과 저장: %s", output_path)
+
+
+def save_result(record: dict[str, object], output_path: Path | str) -> None:
     output_path = Path(output_path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     df = pd.DataFrame([record])

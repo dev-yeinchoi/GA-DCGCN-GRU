@@ -80,6 +80,47 @@ python scripts/train_dcgcngru.py
 python scripts/evaluate_dcgcngru.py --checkpoint checkpoints/dcgcngru/dcgcngru_best.pt
 ```
 
+## Graph Model Ablation
+
+본 프로젝트에서는 DCGCN-GRU 기준 모델을 확장하여 graph encoder와 fusion 방식을 비교하는 ablation study를 지원합니다.
+
+모델 후보:
+- `dcgcngru`: GCN + concat fusion
+- `dcgcngru_gate`: GCN + gated adaptive fusion
+- `dagcngru`: GAT + concat fusion
+- `ga_dcgcngru`: GAT + gated adaptive fusion
+
+학습:
+```bash
+python scripts/train_graph_model.py --model ga_dcgcngru
+```
+
+Checkpoint 기반 평가:
+```bash
+python scripts/evaluate_graph_model.py --model ga_dcgcngru --checkpoint checkpoints/graph_models/ga_dcgcngru_best.pt
+```
+
+전체 ablation 실행:
+```bash
+python scripts/run_ablation.py
+```
+
+gate weight summary:
+- `outputs/results/gate_weights_summary.csv`
+
+## 결과 정리
+
+새로운 clean 결과 파일을 생성하려면 다음을 실행합니다:
+```bash
+python scripts/clean_results.py
+```
+
+생성되는 파일:
+- `outputs/results/graph_model_results_clean.csv`
+- `outputs/results/gate_weights_summary_clean.csv`
+- `outputs/results/baseline_results_clean.csv`
+- `outputs/results/final_comparison_table.csv`
+
 ## 결과 파일 위치
 
 - `outputs/results/baseline_results.csv`

@@ -65,6 +65,13 @@ GRU_NUM_LAYERS = 1
 DCGCNGRU_CHECKPOINT_DIR = CHECKPOINT_DIR / "dcgcngru"
 DCGCNGRU_RESULTS_PATH = RESULTS_DIR / "dcgcngru_results.csv"
 
+# GAT 및 제안 모델 설정
+GAT_HEADS = 4
+GAT_DROPOUT = 0.1
+GRAPH_MODEL_CHECKPOINT_DIR = CHECKPOINT_DIR / "graph_models"
+GRAPH_MODEL_RESULTS_PATH = RESULTS_DIR / "graph_model_results.csv"
+GATE_WEIGHTS_SUMMARY_PATH = RESULTS_DIR / "gate_weights_summary.csv"
+
 # 실행 장치
 DEVICE = "cuda" if os.environ.get("CUDA_VISIBLE_DEVICES", "") != "" else "cpu"
 try:
