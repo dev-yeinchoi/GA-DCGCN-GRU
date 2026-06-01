@@ -1,10 +1,11 @@
 from __future__ import annotations
 
-import sys
 from pathlib import Path
+import sys
 
-# 프로젝트 루트를 sys.path에 추가하여 상위 디렉토리 모듈을 import할 수 있게 함
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
 
 import argparse
 from datetime import datetime
@@ -20,7 +21,7 @@ from deep_crossing import DeepCrossingBaseline
 from logging_utils import get_logger
 from seed import set_seed
 from src.training.dataset import get_data_loader
-from src.training.evaluator import evaluate_model, save_baseline_result, load_model_checkpoint
+from src.training.evaluator import evaluate_model, evaluate_with_warm_start, save_baseline_result, load_model_checkpoint
 from src.training.trainer import Trainer
 
 logger = get_logger(__name__)
@@ -106,14 +107,33 @@ def main() -> None:
         "created_at": datetime.utcnow().isoformat(),
     }
 
+    train_user_set = set(train_df["user_idx"].unique())
+    train_item_set = set(train_df["item_idx"].unique())
+
     if args.model == "global_mean":
         model = GlobalMeanBaseline()
         model.fit(train_df)
-        metrics = evaluate_simple_model(model, test_df)
+        full_metrics, warm_metrics = evaluate_with_warm_start(
+            model,
+            test_df,
+            train_user_set,
+            train_item_set,
+            fallback_model=None,
+            batch_size=config.BATCH_SIZE,
+            device=config.DEVICE,
+        )
     elif args.model == "user_item_mean":
         model = UserItemMeanBaseline()
         model.fit(train_df)
-        metrics = evaluate_simple_model(model, test_df)
+        full_metrics, warm_metrics = evaluate_with_warm_start(
+            model,
+            test_df,
+            train_user_set,
+            train_item_set,
+            fallback_model=None,
+            batch_size=config.BATCH_SIZE,
+            device=config.DEVICE,
+        )
     else:
         num_users = int(max(train_df["user_idx"].max(), valid_df["user_idx"].max(), test_df["user_idx"].max()) + 1)
         num_items = int(max(train_df["item_idx"].max(), valid_df["item_idx"].max(), test_df["item_idx"].max()) + 1)
@@ -131,23 +151,24 @@ def main() -> None:
         load_model_checkpoint(model, checkpoint_path, device=config.DEVICE)
 
         # cold-start 처리를 위해 train set의 user/item 정보와 fallback 모델 준비
-        train_user_set = set(train_df["user_idx"].unique())
-        train_item_set = set(train_df["item_idx"].unique())
         fallback_model = UserItemMeanBaseline()
         fallback_model.fit(train_df)
 
-        metrics = evaluate_model(
+        full_metrics, warm_metrics = evaluate_with_warm_start(
             model,
-            get_data_loader(test_df, config.BATCH_SIZE, shuffle=False),
-            train_user_set=train_user_set,
-            train_item_set=train_item_set,
+            test_df,
+            train_user_set,
+            train_item_set,
             fallback_model=fallback_model,
+            batch_size=config.BATCH_SIZE,
             device=config.DEVICE,
         )
 
-    logger.info("평가 결과: %s", metrics)
-    result_record.update(metrics)
-    save_baseline_result(result_record)
+    for eval_scope, metrics in [("full", full_metrics), ("warm_start", warm_metrics)]:
+        logger.info("평가 결과 (%s): %s", eval_scope, metrics)
+        result_record.update(metrics)
+        result_record["eval_scope"] = eval_scope
+        save_baseline_result(result_record)
 
     logger.info("Baseline 학습 및 평가가 완료되었습니다.")
 

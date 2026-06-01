@@ -73,7 +73,9 @@ def main() -> None:
     )
     logger.info("rating 분포:\n%s", describe_ratings(encoded_df))
     logger.info("train=%d, valid=%d, test=%d", len(train_df), len(valid_df), len(test_df))
-    logger.info("그래프 정보: num_users=%d, num_items=%d", graph_data["num_users"], graph_data["num_items"])
+    num_users_all = graph_data.get("num_users_all", graph_data.get("num_users_train", 0))
+    num_items_all = graph_data.get("num_items_all", graph_data.get("num_items_train", 0))
+    logger.info("그래프 정보: num_users=%d, num_items=%d", num_users_all, num_items_all)
 
 
 if __name__ == "__main__":

@@ -81,9 +81,15 @@ class Trainer:
             user_idx = batch["user_idx"].to(self.device)
             item_idx = batch["item_idx"].to(self.device)
             ratings = batch["rating"].to(self.device)
+            item_sequence = batch.get("item_sequence", None)
+            if item_sequence is not None:
+                item_sequence = item_sequence.to(self.device)
 
             self.optimizer.zero_grad()
-            outputs = self.model(user_idx, item_idx)
+            if item_sequence is not None:
+                outputs = self.model(user_idx, item_idx, item_sequence)
+            else:
+                outputs = self.model(user_idx, item_idx)
             loss = self.criterion(outputs, ratings)
             loss.backward()
             self.optimizer.step()
@@ -103,7 +109,13 @@ class Trainer:
                 user_idx = batch["user_idx"].to(self.device)
                 item_idx = batch["item_idx"].to(self.device)
                 ratings = batch["rating"].to(self.device)
-                outputs = self.model(user_idx, item_idx)
+                item_sequence = batch.get("item_sequence", None)
+                if item_sequence is not None:
+                    item_sequence = item_sequence.to(self.device)
+                if item_sequence is not None:
+                    outputs = self.model(user_idx, item_idx, item_sequence)
+                else:
+                    outputs = self.model(user_idx, item_idx)
                 loss = self.criterion(outputs, ratings)
                 total_loss += loss.item() * ratings.size(0)
                 count += ratings.size(0)
@@ -120,7 +132,13 @@ class Trainer:
                 user_idx = batch["user_idx"].to(self.device)
                 item_idx = batch["item_idx"].to(self.device)
                 ratings = batch["rating"].to(self.device)
-                outputs = self.model(user_idx, item_idx)
+                item_sequence = batch.get("item_sequence", None)
+                if item_sequence is not None:
+                    item_sequence = item_sequence.to(self.device)
+                if item_sequence is not None:
+                    outputs = self.model(user_idx, item_idx, item_sequence)
+                else:
+                    outputs = self.model(user_idx, item_idx)
                 total_loss += torch.sum((outputs - ratings) ** 2).item()
                 count += ratings.size(0)
 

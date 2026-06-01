@@ -58,6 +58,13 @@ WEIGHT_DECAY = 1e-5
 MAX_EPOCHS = 50
 EARLY_STOPPING_PATIENCE = 5
 
+# DCGCN-GRU 강력한 baseline 설정
+GCN_LAYERS = 2
+GRU_HIDDEN_DIM = 128
+GRU_NUM_LAYERS = 1
+DCGCNGRU_CHECKPOINT_DIR = CHECKPOINT_DIR / "dcgcngru"
+DCGCNGRU_RESULTS_PATH = RESULTS_DIR / "dcgcngru_results.csv"
+
 # 실행 장치
 DEVICE = "cuda" if os.environ.get("CUDA_VISIBLE_DEVICES", "") != "" else "cpu"
 try:

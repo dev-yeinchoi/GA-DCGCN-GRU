@@ -57,13 +57,33 @@ python scripts/train_baseline.py --model mf
 
 ## baseline 평가
 
+이전 baseline 모델은 전체 테스트와 warm-start 테스트를 모두 평가합니다. warm-start는 user_idx와 item_idx가 모두 train set에 존재하는 테스트 샘플을 의미하며, cold-start 문제를 분리해서 해석할 수 있도록 돕습니다.
+
 ```bash
-python scripts/evaluate_baseline.py --model mf --checkpoint checkpoints/baselines/mf_best.pt
+python scripts/train_baseline.py --model global_mean
+python scripts/train_baseline.py --model user_item_mean
+python scripts/train_baseline.py --model mf
+python scripts/train_baseline.py --model deep_crossing
+```
+
+## DCGCN-GRU strong baseline
+
+DCGCN-GRU는 사용자-아이템 그래프, GCN, GRU 시퀀스 인코딩, Deep Crossing residual MLP를 결합한 strong baseline입니다. 그래프는 `data/processed/graph.pt`의 train set bipartite graph를 사용하고, valid/test 시에는 train history 기반 sequence만 사용하여 데이터 누수를 방지합니다.
+
+학습:
+```bash
+python scripts/train_dcgcngru.py
+```
+
+저장된 checkpoint로 평가:
+```bash
+python scripts/evaluate_dcgcngru.py --checkpoint checkpoints/dcgcngru/dcgcngru_best.pt
 ```
 
 ## 결과 파일 위치
 
 - `outputs/results/baseline_results.csv`
+- `outputs/results/dcgcngru_results.csv`
 - `outputs/figures/` 디렉토리 내 EDA 시각화 파일
 
 ## 다음 단계 예정
