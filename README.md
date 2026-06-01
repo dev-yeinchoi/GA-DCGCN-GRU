@@ -121,6 +121,20 @@ python scripts/clean_results.py
 - `outputs/results/baseline_results_clean.csv`
 - `outputs/results/final_comparison_table.csv`
 
+## 결과 시각화
+
+보고서용 그래프를 만들려면 다음을 실행합니다:
+```bash
+python scripts/plot_results.py
+```
+
+생성되는 그림 파일:
+- `outputs/figures/full_rmse_comparison.png`
+- `outputs/figures/warm_start_rmse_comparison.png`
+- `outputs/figures/graph_ablation_rmse.png`
+- `outputs/figures/gate_weights_comparison.png`
+- `outputs/figures/fallback_ratio_comparison.png`
+
 ## 결과 파일 위치
 
 - `outputs/results/baseline_results.csv`
